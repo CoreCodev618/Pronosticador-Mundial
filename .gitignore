@@ -1,0 +1,26 @@
+# Dependencias
+/vendor/
+/node_modules/
+__pycache__/
+*.pyc
+
+# Archivos de configuración local
+.env
+.env.local
+.env.production
+
+# Logs
+*.log
+/logs/
+
+# IDE
+.vscode/
+.idea/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Archivos temporales
+*.tmp
+*.cache
