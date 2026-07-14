@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Partido - Simulador Mundial</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">⚽</span>
+                <span class="logo-text">SimuladorMundial</span>
+            </a>
+            <div class="nav-links">
+                <a href="match.html" class="active">Simulador</a>
+                <a href="tournament.html">Torneo</a>
+                <a href="compare.html">Comparar</a>
+                <a href="history.html">Historial</a>
+            </div>
+            <div class="nav-auth" id="navAuth">
+                <a href="login.html" class="btn btn-outline">Iniciar Sesión</a>
+            </div>
+            <div class="nav-user hidden" id="navUser">
+                <span class="user-points" id="userPoints">0 pts</span>
+                <span class="user-name" id="userName"></span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Salir</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <h1 class="page-title">Simulador de Partido</h1>
+            
+            <div class="simulator-container">
+                <div class="team-selector">
+                    <div class="team-card home-team">
+                        <h3>Equipo Local</h3>
+                        <select id="homeTeam" class="team-select">
+                            <option value="">Seleccionar equipo...</option>
+                        </select>
+                        <div class="team-info" id="homeInfo">
+                            <div class="team-ranking">Ranking: <span id="homeRanking">-</span></div>
+                            <div class="team-elo">Elo: <span id="homeElo">-</span></div>
+                        </div>
+                    </div>
+
+                    <div class="vs-badge">VS</div>
+
+                    <div class="team-card away-team">
+                        <h3>Equipo Visitante</h3>
+                        <select id="awayTeam" class="team-select">
+                            <option value="">Seleccionar equipo...</option>
+                        </select>
+                        <div class="team-info" id="awayInfo">
+                            <div class="team-ranking">Ranking: <span id="awayRanking">-</span></div>
+                            <div class="team-elo">Elo: <span id="awayElo">-</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary btn-lg simulate-btn" id="simulateBtn" onclick="simulateMatch()">
+                    Simular Partido
+                </button>
+
+                <div class="results-container hidden" id="resultsContainer">
+                    <h2>Resultado de la Simulación</h2>
+                    
+                    <div class="probability-bars">
+                        <div class="prob-bar">
+                            <div class="prob-label" id="homeTeamName">Local</div>
+                            <div class="prob-value" id="homeProb">0%</div>
+                            <div class="prob-progress">
+                                <div class="prob-fill home-fill" id="homeFill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="prob-bar">
+                            <div class="prob-label">Empate</div>
+                            <div class="prob-value" id="drawProb">0%</div>
+                            <div class="prob-progress">
+                                <div class="prob-fill draw-fill" id="drawFill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="prob-bar">
+                            <div class="prob-label" id="awayTeamName">Visitante</div>
+                            <div class="prob-value" id="awayProb">0%</div>
+                            <div class="prob-progress">
+                                <div class="prob-fill away-fill" id="awayFill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="predicted-score">
+                        <h3>Marcador Predicho</h3>
+                        <div class="score-display" id="predictedScore">0 - 0</div>
+                    </div>
+
+                    <div class="confidence-badge">
+                        Confianza: <span id="confidence">0%</span>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="probabilityChart"></canvas>
+                    </div>
+
+                    <div class="prediction-details">
+                        <h3>Detalles por Método</h3>
+                        <div class="details-grid">
+                            <div class="detail-card">
+                                <h4>📊 Elo Rating</h4>
+                                <p id="eloDetail">-</p>
+                            </div>
+                            <div class="detail-card">
+                                <h4>📈 Poisson</h4>
+                                <p id="poissonDetail">-</p>
+                            </div>
+                            <div class="detail-card">
+                                <h4>🔥 Forma</h4>
+                                <p id="formDetail">-</p>
+                            </div>
+                            <div class="detail-card">
+                                <h4>⚔️ H2H</h4>
+                                <p id="h2hDetail">-</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-secondary" onclick="savePrediction()">Guardar Predicción</button>
+                        <button class="btn btn-outline" onclick="resetSimulation()">Nueva Simulación</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/match.js"></script>
+    <script src="js/theme.js"></script>
+</body>
+</html>

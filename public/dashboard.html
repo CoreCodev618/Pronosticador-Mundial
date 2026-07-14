@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Simulador Mundial</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">⚽</span>
+                <span class="logo-text">SimuladorMundial</span>
+            </a>
+            <div class="nav-links">
+                <a href="match.html">Simulador</a>
+                <a href="tournament.html">Torneo</a>
+                <a href="compare.html">Comparar</a>
+                <a href="history.html">Historial</a>
+            </div>
+            <div class="nav-user" id="navUser">
+                <span class="user-points" id="userPoints">0 pts</span>
+                <span class="user-name" id="userName"></span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Salir</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <h1 class="page-title">Dashboard</h1>
+            
+            <div class="quick-stats">
+                <div class="stat-card-mini">
+                    <div class="stat-icon">🎯</div>
+                    <div class="stat-value" id="totalPredictions">0</div>
+                    <div class="stat-label">Predicciones</div>
+                </div>
+                <div class="stat-card-mini">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-value" id="correctPredictions">0</div>
+                    <div class="stat-label">Correctas</div>
+                </div>
+                <div class="stat-card-mini">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-value" id="accuracy">0%</div>
+                    <div class="stat-label">Precisión</div>
+                </div>
+                <div class="stat-card-mini">
+                    <div class="stat-icon">🏆</div>
+                    <div class="stat-value" id="userPoints2">0</div>
+                    <div class="stat-label">Puntos</div>
+                </div>
+            </div>
+            
+            <div class="dashboard">
+                <div class="dashboard-main">
+                    <div class="card">
+                        <div class="card-header">
+                            <span>Mis Últimas Predicciones</span>
+                            <a href="history.html" class="btn btn-outline btn-sm">Ver todas</a>
+                        </div>
+                        <div class="card-body">
+                            <div id="predictionsList">
+                                <div class="loading"><div class="spinner"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card" style="margin-top: 20px;">
+                        <div class="card-header">
+                            <span>Partidos Próximos</span>
+                            <a href="match.html" class="btn btn-primary btn-sm">Simular</a>
+                        </div>
+                        <div class="card-body">
+                            <div id="upcomingMatches">
+                                <div class="loading"><div class="spinner"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="dashboard-sidebar">
+                    <div class="card">
+                        <div class="card-header">Leaderboard</div>
+                        <div class="card-body">
+                            <div id="leaderboard">
+                                <div class="loading"><div class="spinner"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/theme.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!isAuthenticated()) {
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            await loadDashboard();
+        });
+        
+        async function loadDashboard() {
+            // Cargar usuario
+            const user = await getCurrentUser();
+            if (user) {
+                document.getElementById('totalPredictions').textContent = user.total_predictions || 0;
+                document.getElementById('correctPredictions').textContent = user.correct_predictions || 0;
+                document.getElementById('accuracy').textContent = `${(user.accuracy_percentage || 0).toFixed(1)}%`;
+                document.getElementById('userPoints2').textContent = user.points || 0;
+            }
+            
+            // Cargar predicciones
+            const predictions = await getMyPredictions(5);
+            if (predictions.success && predictions.data.length > 0) {
+                renderPredictions(predictions.data);
+            } else {
+                document.getElementById('predictionsList').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No tienes predicciones aún</p>';
+            }
+            
+            // Cargar partidos próximos
+            const matches = await getUpcomingMatches(5);
+            if (matches.success && matches.data.length > 0) {
+                renderUpcomingMatches(matches.data);
+            } else {
+                document.getElementById('upcomingMatches').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No hay partidos próximos</p>';
+            }
+            
+            // Cargar leaderboard
+            const leaderboard = await getLeaderboard(5);
+            if (leaderboard.success && leaderboard.data.length > 0) {
+                renderLeaderboard(leaderboard.data);
+            } else {
+                document.getElementById('leaderboard').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">Sin datos disponibles</p>';
+            }
+        }
+        
+        function renderPredictions(predictions) {
+            const container = document.getElementById('predictionsList');
+            container.innerHTML = predictions.map(p => `
+                <div class="prediction-card">
+                    <div class="prediction-header">
+                        <span class="prediction-teams">${p.home_team_name} vs ${p.away_team_name}</span>
+                        <span class="prediction-date">${new Date(p.created_at).toLocaleDateString()}</span>
+                    </div>
+                    <div class="prediction-content">
+                        <div class="prediction-item">
+                            <div class="label">Tu predicción</div>
+                            <div class="value">${p.predicted_home_score} - ${p.predicted_away_score}</div>
+                        </div>
+                        <div class="prediction-item">
+                            <div class="label">Resultado real</div>
+                            <div class="value">${p.actual_home_score !== null ? `${p.actual_home_score} - ${p.actual_away_score}` : 'Pendiente'}</div>
+                        </div>
+                        <div class="prediction-item">
+                            <div class="label">Puntos</div>
+                            <div class="value">${p.points_earned}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderUpcomingMatches(matches) {
+            const container = document.getElementById('upcomingMatches');
+            container.innerHTML = matches.map(m => `
+                <div class="match-card" onclick="window.location.href='match.html'">
+                    <div class="match-card-header">
+                        <span class="match-card-stage">${m.stage}</span>
+                        <span>${new Date(m.match_date).toLocaleDateString()}</span>
+                    </div>
+                    <div class="match-card-teams">
+                        <div class="match-team home">
+                            <div class="match-team-flag">🏳️</div>
+                            <span class="match-team-name">${m.home_team_name}</span>
+                        </div>
+                        <div class="match-score">vs</div>
+                        <div class="match-team away">
+                            <div class="match-team-flag">🏳️</div>
+                            <span class="match-team-name">${m.away_team_name}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderLeaderboard(users) {
+            const container = document.getElementById('leaderboard');
+            container.innerHTML = users.map((u, i) => `
+                <div class="leaderboard-item">
+                    <span class="leaderboard-rank ${i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : ''}">${i + 1}</span>
+                    <span class="leaderboard-user">${u.username}</span>
+                    <span class="leaderboard-points">${u.points} pts</span>
+                    <span class="leaderboard-accuracy">${(u.accuracy_percentage || 0).toFixed(0)}%</span>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>

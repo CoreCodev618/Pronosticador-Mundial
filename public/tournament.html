@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación de Torneo - Simulador Mundial</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">⚽</span>
+                <span class="logo-text">SimuladorMundial</span>
+            </a>
+            <div class="nav-links">
+                <a href="match.html">Simulador</a>
+                <a href="tournament.html" class="active">Torneo</a>
+                <a href="compare.html">Comparar</a>
+                <a href="history.html">Historial</a>
+            </div>
+            <div class="nav-auth" id="navAuth">
+                <a href="login.html" class="btn btn-outline">Iniciar Sesión</a>
+            </div>
+            <div class="nav-user hidden" id="navUser">
+                <span class="user-points" id="userPoints">0 pts</span>
+                <span class="user-name" id="userName"></span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Salir</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <h1 class="page-title">Simulación del Mundial 2026</h1>
+            
+            <div class="card" style="margin-bottom: 30px;">
+                <div class="card-header">
+                    <span>Seleccionar Fase</span>
+                </div>
+                <div class="card-body">
+                    <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+                        <button class="btn btn-primary" onclick="loadPhase('groups')">Grupos</button>
+                        <button class="btn btn-outline" onclick="loadPhase('round_of_32')">Octavos</button>
+                        <button class="btn btn-outline" onclick="loadPhase('quarter_final')">Cuartos</button>
+                        <button class="btn btn-outline" onclick="loadPhase('semi_final')">Semifinales</button>
+                        <button class="btn btn-outline" onclick="loadPhase('final')">Final</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="tournamentContent">
+                <div class="card">
+                    <div class="card-header">
+                        <span>Fase de Grupos - Mundial 2026</span>
+                        <select id="groupSelect" onchange="loadGroup()" style="padding: 8px 15px; border-radius: 8px; border: 1px solid var(--border);">
+                            <option value="A">Grupo A</option>
+                            <option value="B">Grupo B</option>
+                            <option value="C">Grupo C</option>
+                            <option value="D">Grupo D</option>
+                            <option value="E">Grupo E</option>
+                            <option value="F">Grupo F</option>
+                            <option value="G">Grupo G</option>
+                            <option value="H">Grupo H</option>
+                            <option value="I">Grupo I</option>
+                            <option value="J">Grupo J</option>
+                            <option value="K">Grupo K</option>
+                            <option value="L">Grupo L</option>
+                        </select>
+                    </div>
+                    <div class="card-body">
+                        <div id="standingsContainer">
+                            <div class="loading"><div class="spinner"></div></div>
+                        </div>
+                        
+                        <h3 style="margin-top: 30px; margin-bottom: 20px;">Partidos del Grupo</h3>
+                        <div id="groupMatches">
+                            <div class="loading"><div class="spinner"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="bracketContainer" class="hidden">
+                <div class="bracket" id="bracket">
+                    <div class="loading"><div class="spinner"></div></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/theme.js"></script>
+    
+    <script>
+        let currentTournament = null;
+        let currentPhase = 'groups';
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadTournament();
+        });
+        
+        async function loadTournament() {
+            const response = await getTournamentByYear(2026);
+            if (response.success) {
+                currentTournament = response.data;
+                loadGroup();
+            }
+        }
+        
+        async function loadGroup() {
+            if (!currentTournament) return;
+            
+            const group = document.getElementById('groupSelect').value;
+            
+            // Cargar posiciones
+            const standings = await apiRequest('GET', `${CONFIG.ENDPOINTS.STANDINGS(currentTournament.id)}?group=${group}`);
+            
+            if (standings.success && standings.data.length > 0) {
+                renderStandings(standings.data, group);
+            } else {
+                document.getElementById('standingsContainer').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No hay datos de posiciones para este grupo</p>';
+            }
+            
+            // Cargar partidos del grupo
+            const matches = await apiRequest('GET', `${CONFIG.ENDPOINTS.MATCHES}?tournament_id=${currentTournament.id}&group=${group}`);
+            
+            if (matches.success && matches.data.length > 0) {
+                renderGroupMatches(matches.data);
+            } else {
+                document.getElementById('groupMatches').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No hay partidos para este grupo</p>';
+            }
+        }
+        
+        function renderStandings(teams, group) {
+            const container = document.getElementById('standingsContainer');
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Equipo</th>
+                            <th>PJ</th>
+                            <th>G</th>
+                            <th>E</th>
+                            <th>P</th>
+                            <th>GF</th>
+                            <th>GC</th>
+                            <th>DG</th>
+                            <th>Pts</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${teams.map((t, i) => `
+                            <tr>
+                                <td>${i + 1}</td>
+                                <td><strong>${t.name}</strong> (${t.code})</td>
+                                <td>${t.played}</td>
+                                <td>${t.wins}</td>
+                                <td>${t.draws}</td>
+                                <td>${t.losses}</td>
+                                <td>${t.goals_for}</td>
+                                <td>${t.goals_against}</td>
+                                <td>${t.goal_difference > 0 ? '+' : ''}${t.goal_difference}</td>
+                                <td><strong>${t.points}</strong></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+        
+        function renderGroupMatches(matches) {
+            const container = document.getElementById('groupMatches');
+            container.innerHTML = matches.map(m => `
+                <div class="match-card">
+                    <div class="match-card-header">
+                        <span class="match-card-stage">Jornada ${m.match_day || '-'}</span>
+                        <span>${new Date(m.match_date).toLocaleDateString()}</span>
+                    </div>
+                    <div class="match-card-teams">
+                        <div class="match-team home">
+                            <span class="match-team-name">${m.home_team_name}</span>
+                        </div>
+                        <div class="match-score">${m.home_score !== null ? `${m.home_score} - ${m.away_score}` : 'vs'}</div>
+                        <div class="match-team away">
+                            <span class="match-team-name">${m.away_team_name}</span>
+                        </div>
+                    </div>
+                    <div class="match-card-footer">
+                        <span>${m.stadium_name || 'Estadio por confirmar'}</span>
+                        <span class="badge ${m.status === 'finished' ? 'badge-success' : 'badge-info'}">${m.status === 'finished' ? 'Finalizado' : 'Programado'}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        async function loadPhase(phase) {
+            currentPhase = phase;
+            
+            // Actualizar botones
+            document.querySelectorAll('.btn').forEach(btn => {
+                if (btn.textContent.toLowerCase().includes(phase.replace('_', ' ')) || 
+                    (phase === 'groups' && btn.textContent === 'Grupos') ||
+                    (phase === 'round_of_32' && btn.textContent === 'Octavos') ||
+                    (phase === 'quarter_final' && btn.textContent === 'Cuartos') ||
+                    (phase === 'semi_final' && btn.textContent === 'Semifinales') ||
+                    (phase === 'final' && btn.textContent === 'Final')) {
+                    btn.classList.remove('btn-outline');
+                    btn.classList.add('btn-primary');
+                } else if (!btn.textContent.includes('Simular')) {
+                    btn.classList.remove('btn-primary');
+                    btn.classList.add('btn-outline');
+                }
+            });
+            
+            if (phase === 'groups') {
+                document.getElementById('tournamentContent').classList.remove('hidden');
+                document.getElementById('bracketContainer').classList.add('hidden');
+                loadGroup();
+            } else {
+                document.getElementById('tournamentContent').classList.add('hidden');
+                document.getElementById('bracketContainer').classList.remove('hidden');
+                await loadBracket();
+            }
+        }
+        
+        async function loadBracket() {
+            if (!currentTournament) return;
+            
+            const bracket = await apiRequest('GET', CONFIG.ENDPOINTS.BRACKET(currentTournament.id));
+            
+            if (bracket.success) {
+                renderBracket(bracket.data);
+            }
+        }
+        
+        function renderBracket(data) {
+            const container = document.getElementById('bracket');
+            const stages = ['round_of_32', 'round_of_16', 'quarter_final', 'semi_final', 'third_place', 'final'];
+            const stageNames = {
+                'round_of_32': 'Octavos de Final',
+                'round_of_16': 'Octavos de Final',
+                'quarter_final': 'Cuartos de Final',
+                'semi_final': 'Semifinales',
+                'third_place': 'Tercer Puesto',
+                'final': 'Final'
+            };
+            
+            container.innerHTML = stages.map(stage => {
+                const matches = data[stage] || [];
+                if (matches.length === 0) return '';
+                
+                return `
+                    <div class="bracket-round">
+                        <div class="bracket-round-title">${stageNames[stage]}</div>
+                        ${matches.map(m => `
+                            <div class="bracket-match">
+                                <div class="bracket-match-team ${m.home_score > m.away_score ? 'winner' : ''}">
+                                    <span>${m.home_team_name || 'Por definir'}</span>
+                                    <span class="bracket-match-score">${m.home_score !== null ? m.home_score : '-'}</span>
+                                </div>
+                                <div class="bracket-match-team ${m.away_score > m.home_score ? 'winner' : ''}">
+                                    <span>${m.away_team_name || 'Por definir'}</span>
+                                    <span class="bracket-match-score">${m.away_score !== null ? m.away_score : '-'}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>

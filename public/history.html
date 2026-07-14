@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial de Predicciones - Simulador Mundial</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">⚽</span>
+                <span class="logo-text">SimuladorMundial</span>
+            </a>
+            <div class="nav-links">
+                <a href="match.html">Simulador</a>
+                <a href="tournament.html">Torneo</a>
+                <a href="compare.html">Comparar</a>
+                <a href="history.html" class="active">Historial</a>
+            </div>
+            <div class="nav-auth" id="navAuth">
+                <a href="login.html" class="btn btn-outline">Iniciar Sesión</a>
+            </div>
+            <div class="nav-user hidden" id="navUser">
+                <span class="user-points" id="userPoints">0 pts</span>
+                <span class="user-name" id="userName"></span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Salir</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <h1 class="page-title">Historial de Predicciones</h1>
+            
+            <div class="card">
+                <div class="card-header">
+                    <span>Mis Predicciones</span>
+                    <span id="predictionCount">0 predicciones</span>
+                </div>
+                <div class="card-body">
+                    <div id="predictionsList">
+                        <div class="loading"><div class="spinner"></div></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card" style="margin-top: 30px;">
+                <div class="card-header">Últimas Simulaciones de la Comunidad</div>
+                <div class="card-body">
+                    <div id="recentSimulations">
+                        <div class="loading"><div class="spinner"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/theme.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadHistory();
+        });
+        
+        async function loadHistory() {
+            // Cargar predicciones del usuario
+            if (isAuthenticated()) {
+                const predictions = await getMyPredictions(50);
+                if (predictions.success && predictions.data.length > 0) {
+                    document.getElementById('predictionCount').textContent = `${predictions.data.length} predicciones`;
+                    renderPredictions(predictions.data);
+                } else {
+                    document.getElementById('predictionsList').innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 40px;">No tienes predicciones aún. <a href="match.html">Simula un partido</a> para comenzar.</p>';
+                }
+            } else {
+                document.getElementById('predictionsList').innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 40px;">Inicia sesión para ver tu historial de predicciones.</p>';
+            }
+            
+            // Cargar simulaciones recientes de la comunidad
+            const simulations = await apiRequest('GET', CONFIG.ENDPOINTS.RECENT_SIMULATIONS);
+            if (simulations.success && simulations.data.length > 0) {
+                renderRecentSimulations(simulations.data);
+            } else {
+                document.getElementById('recentSimulations').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No hay simulaciones recientes</p>';
+            }
+        }
+        
+        function renderPredictions(predictions) {
+            const container = document.getElementById('predictionsList');
+            container.innerHTML = predictions.map(p => {
+                let resultClass = 'pending';
+                let resultText = 'Pendiente';
+                
+                if (p.actual_result === 'correct') {
+                    resultClass = 'correct';
+                    resultText = `Correcta (+${p.points_earned} pts)`;
+                } else if (p.actual_result === 'partial') {
+                    resultClass = 'partial';
+                    resultText = `Parcial (+${p.points_earned} pts)`;
+                } else if (p.actual_result === 'incorrect') {
+                    resultClass = 'incorrect';
+                    resultText = 'Incorrecta';
+                }
+                
+                return `
+                    <div class="prediction-card">
+                        <div class="prediction-header">
+                            <span class="prediction-teams">${p.home_team_name} vs ${p.away_team_name}</span>
+                            <span class="prediction-date">${new Date(p.created_at).toLocaleDateString()} • ${p.stage || 'N/A'}</span>
+                        </div>
+                        <div class="prediction-content">
+                            <div class="prediction-item">
+                                <div class="label">Tu predicción</div>
+                                <div class="value">${p.predicted_home_score} - ${p.predicted_away_score}</div>
+                            </div>
+                            <div class="prediction-item">
+                                <div class="label">Resultado real</div>
+                                <div class="value">${p.actual_home_score !== null ? `${p.actual_home_score} - ${p.actual_away_score}` : 'Pendiente'}</div>
+                            </div>
+                            <div class="prediction-item">
+                                <div class="label">Predicción</div>
+                                <div class="value">${p.predicted_winner === 'home' ? p.home_team_name : p.predicted_winner === 'away' ? p.away_team_name : 'Empate'}</div>
+                            </div>
+                        </div>
+                        <div class="prediction-result ${resultClass}">${resultText}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderRecentSimulations(simulations) {
+            const container = document.getElementById('recentSimulations');
+            container.innerHTML = simulations.map(s => `
+                <div class="match-card">
+                    <div class="match-card-header">
+                        <span class="match-card-stage">Simulación</span>
+                        <span>${new Date(s.created_at).toLocaleDateString()}</span>
+                    </div>
+                    <div class="match-card-teams">
+                        <div class="match-team home">
+                            <span class="match-team-name">${s.home_team_name}</span>
+                        </div>
+                        <div class="match-score">${s.predicted_score || 'vs'}</div>
+                        <div class="match-team away">
+                            <span class="match-team-name">${s.away_team_name}</span>
+                        </div>
+                    </div>
+                    <div class="match-card-footer">
+                        <span>Por: ${s.username || 'Anónimo'}</span>
+                        <span>Ganador: ${s.predicted_winner_name || 'Empate'}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>

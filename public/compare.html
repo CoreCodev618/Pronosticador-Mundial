@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparar Equipos - Simulador Mundial</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">⚽</span>
+                <span class="logo-text">SimuladorMundial</span>
+            </a>
+            <div class="nav-links">
+                <a href="match.html">Simulador</a>
+                <a href="tournament.html">Torneo</a>
+                <a href="compare.html" class="active">Comparar</a>
+                <a href="history.html">Historial</a>
+            </div>
+            <div class="nav-auth" id="navAuth">
+                <a href="login.html" class="btn btn-outline">Iniciar Sesión</a>
+            </div>
+            <div class="nav-user hidden" id="navUser">
+                <span class="user-points" id="userPoints">0 pts</span>
+                <span class="user-name" id="userName"></span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Salir</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <h1 class="page-title">Comparar Equipos</h1>
+            
+            <div class="team-selector" style="margin-bottom: 40px;">
+                <div class="team-card">
+                    <h3>Equipo 1</h3>
+                    <select id="team1" class="team-select" onchange="compareTeamsHandler()">
+                        <option value="">Seleccionar...</option>
+                    </select>
+                </div>
+                
+                <div class="vs-badge">VS</div>
+                
+                <div class="team-card">
+                    <h3>Equipo 2</h3>
+                    <select id="team2" class="team-select" onchange="compareTeamsHandler()">
+                        <option value="">Seleccionar...</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div id="comparisonResults" class="hidden">
+                <div class="comparison-container">
+                    <div class="comparison-team" id="team1Card">
+                        <div class="comparison-team-flag" id="team1Flag">🏳️</div>
+                        <div class="comparison-team-name" id="team1Name">Equipo 1</div>
+                        <div class="comparison-stats" id="team1Stats"></div>
+                    </div>
+                    
+                    <div class="comparison-vs">VS</div>
+                    
+                    <div class="comparison-team" id="team2Card">
+                        <div class="comparison-team-flag" id="team2Flag">🏳️</div>
+                        <div class="comparison-team-name" id="team2Name">Equipo 2</div>
+                        <div class="comparison-stats" id="team2Stats"></div>
+                    </div>
+                </div>
+                
+                <div class="radar-container">
+                    <canvas id="radarChart"></canvas>
+                </div>
+                
+                <div class="card" style="margin-top: 30px;">
+                    <div class="card-header">Historial Directo</div>
+                    <div class="card-body" id="h2hContent">
+                        <div class="loading"><div class="spinner"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/theme.js"></script>
+    
+    <script>
+        let teams = [];
+        let radarChart = null;
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadTeams();
+        });
+        
+        async function loadTeams() {
+            const response = await getTeams();
+            if (response.success) {
+                teams = response.data;
+                populateSelects();
+            }
+        }
+        
+        function populateSelects() {
+            const select1 = document.getElementById('team1');
+            const select2 = document.getElementById('team2');
+            
+            teams.forEach(team => {
+                select1.appendChild(new Option(`${team.name} (${team.code})`, team.id));
+                select2.appendChild(new Option(`${team.name} (${team.code})`, team.id));
+            });
+        }
+        
+        async function compareTeamsHandler() {
+            const team1Id = document.getElementById('team1').value;
+            const team2Id = document.getElementById('team2').value;
+            
+            if (!team1Id || !team2Id) {
+                document.getElementById('comparisonResults').classList.add('hidden');
+                return;
+            }
+            
+            if (team1Id === team2Id) {
+                alert('Selecciona equipos diferentes');
+                return;
+            }
+            
+            const response = await compareTeams(team1Id, team2Id);
+            
+            if (response.success) {
+                displayComparison(response.data);
+            }
+        }
+        
+        function displayComparison(data) {
+            document.getElementById('comparisonResults').classList.remove('hidden');
+            
+            const team1 = data.team1;
+            const team2 = data.team2;
+            const h2h = data.head_to_head;
+            const avg1 = data.team1_averages;
+            const avg2 = data.team2_averages;
+            
+            // Actualizar nombres
+            document.getElementById('team1Name').textContent = team1.name;
+            document.getElementById('team2Name').textContent = team2.name;
+            
+            // Estadísticas equipo 1
+            document.getElementById('team1Stats').innerHTML = `
+                <div class="comparison-stat">
+                    <span class="stat-name">Ranking FIFA</span>
+                    <span class="stat-value">${team1.fifa_ranking || '-'}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Rating Elo</span>
+                    <span class="stat-value">${Math.round(parseFloat(team1.elo_rating) || 1500)}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Títulos Mundial</span>
+                    <span class="stat-value">${team1.world_cup_titles}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Mejor resultado</span>
+                    <span class="stat-value">${team1.best_finish || 'N/A'}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">% Victoria</span>
+                    <span class="stat-value">${avg1.win_rate || 0}%</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Goles/partido</span>
+                    <span class="stat-value">${avg1.avg_goals_scored || 0}</span>
+                </div>
+            `;
+            
+            // Estadísticas equipo 2
+            document.getElementById('team2Stats').innerHTML = `
+                <div class="comparison-stat">
+                    <span class="stat-name">Ranking FIFA</span>
+                    <span class="stat-value">${team2.fifa_ranking || '-'}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Rating Elo</span>
+                    <span class="stat-value">${Math.round(parseFloat(team2.elo_rating) || 1500)}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Títulos Mundial</span>
+                    <span class="stat-value">${team2.world_cup_titles}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Mejor resultado</span>
+                    <span class="stat-value">${team2.best_finish || 'N/A'}</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">% Victoria</span>
+                    <span class="stat-value">${avg2.win_rate || 0}%</span>
+                </div>
+                <div class="comparison-stat">
+                    <span class="stat-name">Goles/partido</span>
+                    <span class="stat-value">${avg2.avg_goals_scored || 0}</span>
+                </div>
+            `;
+            
+            // Crear gráfico radar
+            createRadarChart(team1, team2, avg1, avg2);
+            
+            // Historial directo
+            if (h2h) {
+                document.getElementById('h2hContent').innerHTML = `
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center;">
+                        <div>
+                            <div style="font-size: 2rem; font-weight: 800; color: var(--win);">${h2h.team1_wins || 0}</div>
+                            <div style="color: var(--text-secondary);">Victorias ${team1.code}</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 2rem; font-weight: 800; color: var(--draw);">${h2h.draws || 0}</div>
+                            <div style="color: var(--text-secondary);">Empates</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 2rem; font-weight: 800; color: var(--loss);">${h2h.team2_wins || 0}</div>
+                            <div style="color: var(--text-secondary);">Victorias ${team2.code}</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 2rem; font-weight: 800; color: var(--text-primary);">${h2h.total_matches || 0}</div>
+                            <div style="color: var(--text-secondary);">Total partidos</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                document.getElementById('h2hContent').innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No hay historial directo disponible</p>';
+            }
+        }
+        
+        function createRadarChart(team1, team2, avg1, avg2) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            if (radarChart) {
+                radarChart.destroy();
+            }
+            
+            // Normalizar valores para el gráfico (0-100)
+            const normalize = (val, max) => Math.min(100, (val / max) * 100);
+            
+            radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Ranking FIFA', 'Elo Rating', 'Títulos', '% Victoria', 'Goles/partido', 'Partidos jugados'],
+                    datasets: [
+                        {
+                            label: team1.name,
+                            data: [
+                                normalize(200 - (team1.fifa_ranking || 100), 200),
+                                normalize(parseFloat(team1.elo_rating) || 1500, 2200),
+                                normalize(team1.world_cup_titles, 5),
+                                avg1.win_rate || 0,
+                                normalize(avg1.avg_goals_scored || 0, 3),
+                                normalize(avg1.matches_played || 0, 50)
+                            ],
+                            backgroundColor: 'rgba(52, 168, 83, 0.2)',
+                            borderColor: '#34a853',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#34a853'
+                        },
+                        {
+                            label: team2.name,
+                            data: [
+                                normalize(200 - (team2.fifa_ranking || 100), 200),
+                                normalize(parseFloat(team2.elo_rating) || 1500, 2200),
+                                normalize(team2.world_cup_titles, 5),
+                                avg2.win_rate || 0,
+                                normalize(avg2.avg_goals_scored || 0, 3),
+                                normalize(avg2.matches_played || 0, 50)
+                            ],
+                            backgroundColor: 'rgba(234, 67, 53, 0.2)',
+                            borderColor: '#ea4335',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#ea4335'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                stepSize: 20
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
